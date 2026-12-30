@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,12 @@ func Test_KVPrint(t *testing.T) {
 		close(done)
 	}()
 
-	KVPrint("Title", []kvEntry{{Key: "k1", Source: "user", Value: "v1"}, {Key: "k2", Source: "builtin", Value: "v2"}})
+	KVPrint("Title", []kvEntry{
+		{Key: "k1", Source: "user", Value: "v1"},
+		{Key: "k2", Source: "builtin", Value: "v2"},
+		{Key: "k3", Source: "user", Value: "a\tb\nc"},
+		{Key: "k4", Source: "user", Value: `literal\n`},
+	})
 
 	_ = w.Close()
 	os.Stdout = old
@@ -34,6 +40,9 @@ func Test_KVPrint(t *testing.T) {
 	assert.Contains(t, out, "Title")
 	assert.Contains(t, out, "k1")
 	assert.Contains(t, out, "v1")
+	assert.NotContains(t, out, `"v1"`)
+	assert.Contains(t, out, `"a\tb\nc"`)
+	assert.Contains(t, out, `literal\n`)
 }
 
 func executeRoot(t *testing.T, args ...string) {
@@ -57,7 +66,14 @@ func Test_configCmd_listTermWords(t *testing.T) {
 
 func Test_configCmd_listToSepWords(t *testing.T) {
 	seedEmbeddedCfgDB(t)
-	executeRoot(t, "config", "list", "swl")
+	out := captureStdout(t, func() {
+		executeRoot(t, "config", "list", "swl")
+	})
+	for _, want := range []string{`"\n"`, `"\r"`, `"\t"`, `" "`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("config list swl: missing visible separator %s", want)
+		}
+	}
 }
 
 func Test_configCmd_listAliases(t *testing.T) {

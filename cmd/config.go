@@ -3,7 +3,9 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/hobbymarks/fdn/db"
 	"github.com/hobbymarks/fdn/utils"
@@ -219,7 +221,12 @@ func KVPrint(title string, entries []kvEntry) {
 	t.SetTitle(title)
 	t.AppendHeader(table.Row{"KeyID", "Source", "Value"})
 	for _, e := range entries {
-		t.AppendRow(table.Row{e.Key, e.Source, e.Value})
+		value := e.Value
+		// Keep blank values visible and control characters on a single table row.
+		if strings.TrimSpace(value) == "" || strings.IndexFunc(value, unicode.IsControl) >= 0 {
+			value = strconv.Quote(value)
+		}
+		t.AppendRow(table.Row{e.Key, e.Source, value})
 	}
 	t.AppendSeparator()
 	t.Render()
